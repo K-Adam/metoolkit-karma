@@ -2,6 +2,8 @@
 #include <vector>
 
 #include <BulletCollision/CollisionShapes/btTriangleShape.h>
+#include <BulletCollision/NarrowPhaseCollision/btPersistentManifold.h>
+#include <BulletCollision/NarrowPhaseCollision/btVoronoiSimplexSolver.h>
 
 #include "Primitive.h"
 
@@ -76,11 +78,21 @@ int MEAPI mcdTriangleListIntersect(McdModelPair* p, McdIntersectResult* r)
     btDispatcherInfo info;
     int limit = mcdContactLimit(p, r);
     btVector3 sum(0, 0, 0);
+    btScalar tolerance = mcdPairTolerance(p);
+    // Skips GJK for triangles beyond the bounding sphere plus the pair tolerance. Bullet's perturbed contact queries
+    // move points by up to gContactBreakingThreshold, so that is added too.
+    btVoronoiSimplexSolver closest;
+    btSubSimplexClosestResult hit;
+    btVector3 sphere = toBt(localCenter);
+    btScalar reach = radius + tolerance + gContactBreakingThreshold;
     for (int i = 0; i < count && r->contactCount < limit; ++i)
     {
         const McdUserTriangle& t = tl->pub.list[i];
-        btTriangleShape shape(listTM * toBt(*t.vertices[0]), listTM * toBt(*t.vertices[1]),
-                              listTM * toBt(*t.vertices[2]));
+        btVector3 a = toBt(*t.vertices[0]), b = toBt(*t.vertices[1]), c = toBt(*t.vertices[2]);
+        closest.closestPtPointTriangle(sphere, a, b, c, hit);
+        if (hit.m_closestPointOnSimplex.distance2(sphere) > reach * reach)
+            continue;
+        btTriangleShape shape(listTM * a, listTM * b, listTM * c);
         // Bullet inflates convex shapes by their margin, which would make the triangle collide early.
         shape.setMargin(0);
         btCollisionObject triObject;
@@ -90,7 +102,7 @@ int MEAPI mcdTriangleListIntersect(McdModelPair* p, McdIntersectResult* r)
         btCollisionAlgorithm* algorithm =
             dispatcher.findAlgorithm(&otherWrap, &triWrap, nullptr, BT_CONTACT_POINT_ALGORITHMS);
         btManifoldResult result(&otherWrap, &triWrap);
-        result.m_closestPointDistanceThreshold = mcdPairTolerance(p);
+        result.m_closestPointDistanceThreshold = tolerance;
         algorithm->processCollision(&otherWrap, &triWrap, info, &result);
         int first = r->contactCount;
         mcdAddManifoldContacts(algorithm, listFirst ? &triObject : &otherObject, result.m_closestPointDistanceThreshold,

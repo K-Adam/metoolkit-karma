@@ -118,6 +118,13 @@ int main()
     // Hello swaps the pair to Karma's order, box first, so the normals still point towards the box.
     n = intersect(terrain, box, contacts);
     CHECK(n >= 4 && contacts[0].normal[2] > 0.999f);
+    // A sphyl hovering within its contact tolerance still touches, although its bounding sphere does not.
+    McdModelID bone = McdModelCreate(sphyl);
+    McdModelSetContactTolerance(bone, 0.1f);
+    place(tmB, 0, 0, 2.05f);
+    McdModelSetTransformPtr(bone, tmB);
+    McdModelUpdate(bone);
+    CHECK(intersect(bone, terrain, contacts) >= 1);
 
     // A cube hull: six quads, unit volume, four contacts when sunk into a plane.
     MeVector3 cube[8];
