@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <new>
 #include <vector>
 
@@ -135,6 +136,19 @@ void build(ConvexImpl* c, const MeVector3* points, int count, MeReal fatness)
     c->shape.setMargin(fatness);
 }
 
+// Bullet quantizes the points against their extent in int32 arithmetic, which a huge or non-finite coordinate breaks.
+// The original Karma refused hulls qhull could not build, and callers skip a null geometry.
+bool validHull(const MeVector3* points, int count)
+{
+    if (count < 4)
+        return false;
+    for (int i = 0; i < count; ++i)
+        for (int k = 0; k < 3; ++k)
+            if (!(std::fabs(points[i][k]) <= 1e7f))
+                return false;
+    return true;
+}
+
 McdConvexMeshID create(McdFramework* frame, const MeVector3* points, int count, MeReal fatness)
 {
     auto* c = new ConvexImpl{};
@@ -171,13 +185,14 @@ void MEAPI McdConvexMeshRegisterType(McdFramework* frame)
 McdConvexMeshID MEAPI McdConvexMeshCreate(McdFramework* frame, McdConvexHull* poly, MeReal fatness)
 {
     std::vector<std::array<MeReal, 3>> points = hullPoints(poly);
-    return create(frame, reinterpret_cast<const MeVector3*>(points.data()), (int)points.size(), fatness);
+    return McdConvexMeshCreateHull(frame, reinterpret_cast<const MeVector3*>(points.data()), (int)points.size(),
+                                   fatness);
 }
 
 McdConvexMeshID MEAPI McdConvexMeshCreateHull(McdFramework* frame, const MeVector3* vertices, int vertexCount,
                                               MeReal fatnessRadius)
 {
-    return create(frame, vertices, vertexCount, fatnessRadius);
+    return validHull(vertices, vertexCount) ? create(frame, vertices, vertexCount, fatnessRadius) : nullptr;
 }
 
 // A segment rounded by the radius. It has no polygons.
@@ -196,7 +211,10 @@ void MEAPI McdConvexMeshDestroy(McdConvexMeshID g)
 void MEAPI McdConvexMeshSetPolyhedron(McdConvexMeshID g, McdConvexHull* poly, MeReal fatness)
 {
     std::vector<std::array<MeReal, 3>> points = hullPoints(poly);
-    build(get(g), reinterpret_cast<const MeVector3*>(points.data()), (int)points.size(), fatness);
+    const MeVector3* p = reinterpret_cast<const MeVector3*>(points.data());
+    // There is no way to report a refusal here, so the mesh keeps its old hull.
+    if (validHull(p, (int)points.size()))
+        build(get(g), p, (int)points.size(), fatness);
 }
 
 const McdConvexHull* MEAPI McdConvexMeshGetPolyhedron(McdConvexMeshID g)
