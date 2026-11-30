@@ -1,0 +1,8 @@
+= step 0.0166667 hits 0 held 1
+= step 0.0166667 hits 1 held 1
+= step 0.0166667 hits 3 held 1
+= step 0.0166667 hits 9 held 1
+= step 0.04 hits 0 held 1
+= step 0.04 hits 1 held 1
+= step 0.04 hits 3 held 1
+= step 0.04 hits 9 held 0

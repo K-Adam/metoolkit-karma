@@ -12,15 +12,19 @@
 #ifdef _WIN32
 #define popen _popen
 #define pclose _pclose
+#define WEXITSTATUS(s) (s)
+#else
+#include <sys/wait.h>
 #endif
 
 namespace {
 
 const int kSkip = 77;
 
-std::vector<std::string> traceOf(const std::string& exe)
+std::vector<std::string> traceOf(const std::string& exe, bool& skipped)
 {
     std::vector<std::string> lines;
+    skipped = false;
     FILE* p = popen(("\"" + exe + "\"").c_str(), "r");
     if (!p)
         return lines;
@@ -33,7 +37,9 @@ std::vector<std::string> traceOf(const std::string& exe)
         if (!line.empty() && (line[0] == '=' || line[0] == '~'))
             lines.push_back(line);
     }
-    if (pclose(p) != 0)
+    int status = pclose(p);
+    skipped = status != -1 && WEXITSTATUS(status) == kSkip;
+    if (status != 0 && !skipped)
         lines.push_back("! scenario exited with an error");
     return lines;
 }
@@ -81,7 +87,10 @@ int main(int argc, char** argv)
         return 2;
     }
     std::string exe = argv[argc - 2], golden = argv[argc - 1];
-    std::vector<std::string> got = traceOf(exe);
+    bool skipped;
+    std::vector<std::string> got = traceOf(exe, skipped);
+    if (skipped)
+        return kSkip;
 
     if (write)
     {

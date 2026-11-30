@@ -20,10 +20,18 @@ static int __cdecl s_sscanf(const char *s, const char *fmt, ...) { int r; va_lis
 void *_imp__fputs = s_fputs, *_imp__fwrite = s_fwrite, *_imp__fprintf = s_fprintf, *_imp__printf = s_printf,
      *_imp__sprintf = s_sprintf, *_imp___snprintf = s_snprintf, *_imp___vsnprintf = s_vsnprintf, *_imp__sscanf = s_sscanf;
 
+/* The XML and asset libs inline the old ctype macros, which read these msvcrt data exports. */
+#include <ctype.h>
+static const unsigned short *pctype;
+static int mb_cur_max = 1;
+const unsigned short **_imp___pctype = &pctype;
+int *_imp____mb_cur_max = &mb_cur_max;
+
 /* The reference libs report messages in modal dialogs, which block unattended runs. */
 #include <MeMessage.h>
-static int __cdecl quiet_messages(void)
+static int __cdecl init_shim(void)
 {
+    pctype = __pctype_func();
     MeSetFatalErrorShow(MeShowStderr);
     MeSetWarningShow(MeShowStderr);
     MeSetInfoShow(MeShowStderr);
@@ -32,4 +40,4 @@ static int __cdecl quiet_messages(void)
     return 0;
 }
 #pragma section(".CRT$XIU", read)
-__declspec(allocate(".CRT$XIU")) int(__cdecl *quiet_messages_init)(void) = quiet_messages;
+__declspec(allocate(".CRT$XIU")) int(__cdecl *init_shim_entry)(void) = init_shim;
