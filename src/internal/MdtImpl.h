@@ -159,6 +159,9 @@ void mdtBodyUpdateCom(MdtBody& b);
 // Copy an enabled body's state into its rigid body before a step, and back after it.
 void mdtBodyPush(MdtBodyImpl& b, MeReal dt);
 void mdtBodyPull(MdtBodyImpl& b, MeReal dt);
+// Kea's first order rotation update of q by the world angular velocity w over h, after the exact rotation
+// about a fast spin axis.
+btQuaternion mdtKeaRotate(const MdtKeaBody& k, const btQuaternion& q, btVector3 w, MeReal h);
 
 // One constraint equation J v + cfm lambda = rhs, solved for an impulse lambda in [lo, hi].
 struct MdtRow

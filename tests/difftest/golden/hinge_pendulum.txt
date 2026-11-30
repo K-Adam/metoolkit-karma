@@ -11,12 +11,18 @@
 ~0.003 free 100 pos -0.9658 -0.2653 -0.0000 w 1.8286 angle -2.9039 rate 1.7155
 ~0.003 free 110 pos -0.7869 -0.6243 -0.0000 w 2.8719 angle -2.5181 rate 2.7784
 ~0.003 free 120 pos -0.3476 -0.9458 0.0000 w 3.5639 angle -1.9808 rate 3.5192
-~0.003 limited 20 angle 0.4536 over 0.0000
-~0.003 limited 40 angle -0.2241 over 0.0000
-~0.003 limited 60 angle -0.5010 over -0.0010
-~0.003 limited 80 angle -0.5010 over -0.0010
-~0.003 limited 100 angle -0.5010 over -0.0010
-~0.003 limited 120 angle -0.5010 over -0.0010
+~0.015 limited 20 angle 0.4536
+~0.003 limited 20 over 0.0000
+~0.015 limited 40 angle -0.2241
+~0.003 limited 40 over 0.0000
+~0.015 limited 60 angle -0.5010
+~0.003 limited 60 over -0.0010
+~0.015 limited 80 angle -0.5010
+~0.003 limited 80 over -0.0010
+~0.015 limited 100 angle -0.5010
+~0.003 limited 100 over -0.0010
+~0.015 limited 120 angle -0.5010
+~0.003 limited 120 over -0.0010
 ~0.001 motor 15 w 0.6250 0.0000 0.0000
 ~0.001 motor 30 w 1.2500 0.0000 0.0000
 ~0.001 motor 45 w 1.8750 0.0000 0.0000

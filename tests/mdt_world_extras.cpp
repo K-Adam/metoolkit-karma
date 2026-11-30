@@ -93,7 +93,8 @@ void stepEdges()
     MdtWorldDestroy(w);
 }
 
-// Rotation is not capped at pi/4 per step, so a fast spinning body turns by its angular velocity.
+// Kea's first order update, not Bullet's exponential map capped at pi/4 per step. The original turns by
+// 2 atan(w h / 2) here.
 void fastSpin()
 {
     MdtWorldID w = MdtWorldCreate(10, 10, 1, 1);
@@ -104,7 +105,7 @@ void fastSpin()
     MdtWorldStep(w, (MeReal)0.01);
     MeVector4 q;
     MdtBodyGetQuaternion(b, q);
-    CHECK_NEAR(2 * std::acos(q[0]), 1, 1e-4);
+    CHECK_NEAR(2 * std::acos(q[0]), 2 * std::atan(0.5), 1e-4);
     MdtWorldDestroy(w);
 }
 

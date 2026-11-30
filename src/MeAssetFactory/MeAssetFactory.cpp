@@ -245,6 +245,7 @@ McdModelID MEAPI McdModelCreateFromMeFAssetPart(MeFAssetPart* part, McdGeometryI
         else
             MstAutoSetInertialTensor(m);
     }
+    MdtBodyEnableNonSphericalInertia(b);
     MdtBodySetLinearVelocityDamping(b, fm->linearDamp);
     MdtBodySetAngularVelocityDamping(b, fm->angularDamp);
     if (fm->useFastSpin)

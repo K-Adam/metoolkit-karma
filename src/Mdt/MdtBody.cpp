@@ -113,19 +113,21 @@ btTransform massFrame(const MdtBody& b, btVector3& inertia)
     return btTransform(rot, toBt(b.com));
 }
 
-// Bullet's exponential map update without its cap of pi/4 per step, which would leave a fast spinning body
-// turning slower than its angular velocity.
-btQuaternion integrateRotation(const btQuaternion& q, const btVector3& w, btScalar dt)
-{
-    btScalar angle = w.length();
-    btVector3 axis = angle < btScalar(0.001)
-                         ? w * (btScalar(0.5) * dt - dt * dt * dt * btScalar(0.020833333333) * angle * angle)
-                         : w * (btSin(btScalar(0.5) * angle * dt) / angle);
-    btQuaternion r = btQuaternion(axis.x(), axis.y(), axis.z(), btCos(angle * dt * btScalar(0.5))) * q;
-    return r.safeNormalize();
-}
-
 } // namespace
+
+btQuaternion mdtKeaRotate(const MdtKeaBody& k, const btQuaternion& q, btVector3 w, MeReal h)
+{
+    btQuaternion r = q;
+    if (k.flags & MdtKeaBodyFlagUseFastSpin)
+    {
+        btVector3 axis = toBt(k.fastSpinAxis);
+        MeReal spin = w.dot(axis);
+        r = btQuaternion(axis, spin * h) * r;
+        w -= axis * spin;
+    }
+    r += btQuaternion(w.x(), w.y(), w.z(), 0) * r * (h / 2);
+    return r.normalized();
+}
 
 void mdtBodyUpdateCom(MdtBody& b)
 {
@@ -166,7 +168,7 @@ void mdtBodyPull(MdtBodyImpl& b, MeReal dt)
     MdtKeaBody& k = p.keaBody;
     btVector3 inertia;
     btTransform com = b.rb.getCenterOfMassTransform();
-    com.setRotation(integrateRotation(b.startRotation, b.rb.getAngularVelocity(), dt));
+    com.setRotation(mdtKeaRotate(k, b.startRotation, b.rb.getAngularVelocity(), dt));
     btTransform body = com * massFrame(p, inertia).inverse();
     fromBtTransform(body, p.bodyTM);
     // Kea integrates the quaternion, so it keeps its sign from step to step.
@@ -390,9 +392,15 @@ void MEAPI MdtBodyGetInertiaTensor(const MdtBodyID b, MeMatrix3 i)
     MeVector3Copy(i[2], b->keaBody.I2);
 }
 
+// The original clamps the diagonal here, but not in MdtBodySetSphericalInertiaTensor or MdtBodySetMass.
 void MEAPI MdtBodySetInertiaTensor(const MdtBodyID b, const MeMatrix3 i)
 {
-    setInertia(*b, btMatrix3x3(i[0][0], i[0][1], i[0][2], i[1][0], i[1][1], i[1][2], i[2][0], i[2][1], i[2][2]));
+    const MdtWorldParams& p = b->world->params;
+    MeReal mag = p.massScale * p.lengthScale * p.lengthScale;
+    btMatrix3x3 t(i[0][0], i[0][1], i[0][2], i[1][0], i[1][1], i[1][2], i[2][0], i[2][1], i[2][2]);
+    for (int k = 0; k < 3; ++k)
+        t[k][k] = btClamped(t[k][k], mag / MDTBODY_INERTIA_RANGE_LIMIT, mag * MDTBODY_INERTIA_RANGE_LIMIT);
+    setInertia(*b, t);
 }
 
 void MEAPI MdtBodySetSphericalInertiaTensor(const MdtBodyID b, const MeReal i)
@@ -493,8 +501,6 @@ void MEAPI MdtBodyGetFastSpinAxis(const MdtBodyID b, MeVector3 v)
     MeVector3Copy(v, b->keaBody.fastSpinAxis);
 }
 
-// mdtBodyPull integrates rotation with the exact exponential map, which already handles fast spin, so the
-// axis is only recorded.
 void MEAPI MdtBodySetFastSpinAxis(const MdtBodyID b, const MeReal x, const MeReal y, const MeReal z)
 {
     fromBt(btVector3(x, y, z).normalized(), b->keaBody.fastSpinAxis);

@@ -36,11 +36,15 @@ static void run(MeFAsset* asset, MeReal h, int hits)
     MeAIModelIt mit;
     McdModelID m;
     MeReal worst = 0;
-    int i, k;
+    MeMatrix3 I;
+    int i;
+
+    MdtBodyGetInertiaTensor(hit, I);
+    EXACT("factory inertia %g %g %g nonspherical %d", I[0][0], I[1][1], I[2][2],
+          MdtBodyNonSphericalInertiaIsEnabled(hit));
 
     /* KarmaSupport.cpp, KInitSkeletonKarma and xPawn's KarmaParamsSkel: gravity -950 in Karma units, gamma 6 per
-       second, damping 0.15 and 0.05, and KBodySetInertiaTensor's floor, which the original MdtBodySetInertiaTensor
-       also applies but this library does not. */
+       second, damping 0.15 and 0.05. */
     MdtWorldSetEpsilon(world, 0.001f);
     MdtWorldSetGamma(world, 6 * h);
     MdtWorldSetGravity(world, 0, 0, -19);
@@ -48,15 +52,10 @@ static void run(MeFAsset* asset, MeReal h, int hits)
     while ((m = MeAssetInstanceGetNextModel(&mit)) != 0)
     {
         MdtBodyID b = McdModelGetBody(m);
-        MeMatrix3 I;
         MdtBodySetLinearVelocityDamping(b, 0.15f);
         MdtBodySetAngularVelocityDamping(b, 0.05f);
         MdtBodyEnableNonSphericalInertia(b);
         MdtBodyDisableCoriolisForce(b);
-        MdtBodyGetInertiaTensor(b, I);
-        for (k = 0; k < 3; ++k)
-            I[k][k] = I[k][k] < 0.01f ? 0.01f : I[k][k];
-        MdtBodySetInertiaTensor(b, I);
         MdtBodyEnable(b);
     }
 
@@ -65,13 +64,11 @@ static void run(MeFAsset* asset, MeReal h, int hits)
         MeReal gap;
         /* xPawn's RagShootStrength 8000 in Karma units, all on the one body the trace hit. */
         if (i == 5)
-            for (k = 0; k < hits; ++k)
-                MdtBodyAddImpulse(hit, 1.6f, 0, 0);
+            MdtBodyAddImpulse(hit, 1.6f * hits, 0, 0);
         MstUniverseStep(universe, h);
         gap = worstJointGap(ins);
         worst = gap > worst ? gap : worst;
     }
-    printf("step %g hits %d worst joint gap %g\n", h, hits, worst);
     EXACT("step %g hits %d held %d", h, hits, worst < 1);
 
     /* No cleanup: the original MeAssetInstanceDestroy crashes on an owned instance, and the universe must not

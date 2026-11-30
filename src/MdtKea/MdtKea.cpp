@@ -1,5 +1,4 @@
 #include <MdtKea.h>
-#include <MeMath.h>
 
 #include "MdtImpl.h"
 #include "Unsupported.h"
@@ -28,8 +27,6 @@ void MEAPI MdtKeaAddConstraintForces(MdtKeaConstraints constraints, MdtKeaBody *
     mdtSolvePacked(w, parameters.stepsize, constraints.force);
 }
 
-// Kea's integrator: velocity from acceleration, then position, and the quaternion by its first order update. A
-// fast spin axis turns the body by the exact rotation about that axis first.
 void MEAPI MdtKeaIntegrateSystem(MdtKeaBody *const blist[], MdtKeaTransformation tlist[], int num_bodies,
                                  MdtKeaParameters parameters)
 {
@@ -43,17 +40,7 @@ void MEAPI MdtKeaIntegrateSystem(MdtKeaBody *const blist[], MdtKeaTransformation
             k.velrot[j] += h * k.accelrot[j];
             tlist[i].pos[j] += h * k.vel[j];
         }
-        btVector3 w = toBt(k.velrot);
-        if (k.flags & MdtKeaBodyFlagUseFastSpin)
-        {
-            btVector3 axis = toBt(k.fastSpinAxis);
-            MeReal spin = w.dot(axis);
-            MeQuaternionFiniteRotation(k.qrot, k.fastSpinAxis, spin * h);
-            w -= axis * spin;
-        }
-        btQuaternion q = toBtQuat(k.qrot[0], k.qrot[1], k.qrot[2], k.qrot[3]);
-        q += btQuaternion(w.x(), w.y(), w.z(), 0) * q * (h / 2);
-        q.normalize();
+        btQuaternion q = mdtKeaRotate(k, toBtQuat(k.qrot[0], k.qrot[1], k.qrot[2], k.qrot[3]), toBt(k.velrot), h);
         fromBtQuat(q, k.qrot);
         btTransform t(q, toBt(tlist[i].pos));
         MeMatrix4 tm;
